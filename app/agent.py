@@ -42,16 +42,9 @@ from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.api_core.exceptions import GoogleAPICallError
 from google.genai import types as genai_types
+from google.cloud import monitoring_v3
 
-try:
-    from google.cloud import monitoring_v3
-except ImportError:
-    logging.critical(
-        "ERROR: The 'google-cloud-monitoring' package is not installed."
-    )
-    logging.critical("Please install all dependencies by running: make install")
-    logging.critical("Alternatively, run: uv pip install google-cloud-monitoring")
-    raise
+
 # --- 1. Logging Configuration ---
 # Set up basic logging to output informational messages. This is more robust
 # than print() for applications, as it includes timestamps and log levels.
@@ -166,15 +159,22 @@ def get_cpu_utilization(project_id: str, zone: str) -> str:
     except GoogleAPICallError as e:
         # Log the detailed technical error for debugging purposes.
         logging.error(f"A Google Cloud API error occurred: {e}", exc_info=True)
-        # Return a user-friendly error message to the agent/user.
-        return (
-            f"An API error occurred: {e}. Please check if the project ID and zone are "
-            f"correct and if you have the required permissions (Compute Viewer, Monitoring Viewer)."
-        )
+        # Provide a specific, actionable message for permission errors.
+        if e.code == 403:
+            return (
+                "A 403 Permission Denied error occurred. This indicates the agent is not authorized. "
+                "When this agent is deployed on Agent Engine, its underlying service account "
+                "must be granted the 'Monitoring Viewer' and 'Compute Viewer' IAM roles on the "
+                f"target project ('{project_id}')."
+            )
+        # Return a generic but helpful error for other API issues.
+        return f"An API error occurred: {e}. Please check if the project ID ('{project_id}') and zone are correct."
     except Exception as e:
         # Catch any other unexpected errors.
         logging.error(f"An unexpected error occurred: {e}", exc_info=True)
-        return f"An unexpected error occurred: {e}"
+        return (
+            "An unexpected error occurred while executing the tool. Please check the logs for details."
+        )
 
 
 # --- 4. Agent Definition ---

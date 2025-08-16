@@ -186,11 +186,6 @@ if __name__ == "__main__":
         "--set-env-vars",
         help="Comma-separated list of environment variables in KEY=VALUE format",
     )
-    parser.add_argument(
-        "--service-account",
-        default=None,
-        help="Service account email to use for the agent engine",
-    )
     args = parser.parse_args()
 
     # Parse environment variables if provided
@@ -202,6 +197,9 @@ if __name__ == "__main__":
 
     if not args.project:
         _, args.project = google.auth.default()
+
+    # Construct the service account email using the project ID.
+    service_account = f"cpu-utliz-agent-app@{args.project}.iam.gserviceaccount.com"
 
     print("""
     ╔═══════════════════════════════════════════════════════════╗
@@ -218,5 +216,5 @@ if __name__ == "__main__":
         requirements_file=args.requirements_file,
         extra_packages=args.extra_packages,
         env_vars=env_vars,
-        service_account=args.service_account,
+        service_account=service_account,
     )
